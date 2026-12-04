@@ -104,7 +104,7 @@ fun Countdown(deadline: Long, label: String = "") {
 fun Page(scroll: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
         Column(
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding()
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().imePadding()
                 .then(if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp), content = content
         )
@@ -156,7 +156,9 @@ fun CreateScreen(vm: GameViewModel, error: String?) {
             Text("Turn on your phone's hotspot, or connect everyone to the same WiFi. The game works without internet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        BigButton("Open room") { if (name.isBlank()) needName = true else vm.createRoom(name.trim()) }
+        val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        val focus = androidx.compose.ui.platform.LocalFocusManager.current
+        BigButton("Open room") { if (name.isBlank()) needName = true else { focus.clearFocus(); kb?.hide(); vm.createRoom(name.trim()) } }
         SoftButton("Back") { vm.go(Screen.HOME) }
     }
 }
@@ -213,6 +215,9 @@ fun JoinScreen(vm: GameViewModel, rooms: List<RoomFound>, error: String?) {
 @Composable
 fun LobbyScreen(vm: GameViewModel, ui: Ui, hostInfo: String, error: String?) {
     val netOk by vm.netOk.collectAsStateWithLifecycle()
+    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(Unit) { focus.clearFocus(); kb?.hide() } // the name field's keyboard must not cover the lobby
     var showSettings by remember { mutableStateOf(false) }
     var showQr by remember { mutableStateOf(false) }
     if (ui.isHost) LaunchedEffect(Unit) { while (true) { vm.refreshNetwork(); delay(4000) } }

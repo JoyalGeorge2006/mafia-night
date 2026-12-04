@@ -154,6 +154,14 @@ class GameClient(
         socket = s
         out = PrintWriter(s.getOutputStream().bufferedWriter(Charsets.UTF_8), true)
         open = true
+        // Writes go through one background thread: Android throws NetworkOnMainThreadException (which used to be
+        // swallowed) when a button press tried to write to the socket on the UI thread.
+        Thread({
+            while (open) {
+                val line = try { queue.poll(500, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (_: InterruptedException) { break } ?: continue
+                try { out?.println(line) } catch (_: Exception) {}
+            }
+        }, "mafia-writer").also { it.isDaemon = true }.start()
         val fields = mutableMapOf("name" to name)
         if (rejoinId != null) fields["id"] = rejoinId
         send(Message(C2H.JOIN, fields))
@@ -181,7 +189,17 @@ class GameClient(
         }, "mafia-ping").also { it.isDaemon = true }.start()
     }
 
-    @Synchronized fun send(m: Message) { try { out?.println(m.encode()) } catch (_: Exception) {} }
+    private val queue = java.util.concurrent.LinkedBlockingQueue<String>()
+    /** Safe to call from the UI thread: only queues the line. */
+    fun send(m: Message) { if (open) queue.offer(m.encode()) }
     fun isOpen() = open
-    fun close() { open = false; try { socket?.close() } catch (_: Exception) {} }
+    fun close() {
+        val pending = ArrayList<String>().also { queue.drainTo(it) } // e.g. the final "leave"
+        open = false
+        val s = socket; val o = out
+        Thread({
+            try { pending.forEach { o?.println(it) } } catch (_: Exception) {}
+            try { s?.close() } catch (_: Exception) {}
+        }, "mafia-close").also { it.isDaemon = true }.start()
+    }
 }
