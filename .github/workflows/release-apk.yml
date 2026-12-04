@@ -1,0 +1,35 @@
+name: release-apk
+# Manual only. Builds the release APK signed with the stable Mafia Night key (repo secrets) and uploads it as an artifact. Does not publish anything.
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v3
+        with: { gradle-version: 8.7 }
+      - name: Restore signing key
+        env:
+          KS_B64: ${{ secrets.MAFIA_KEYSTORE_B64 }}
+        run: |
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/mafia.jks"
+          echo "MAFIA_KEYSTORE_PATH=$RUNNER_TEMP/mafia.jks" >> "$GITHUB_ENV"
+      - name: Build signed release
+        env:
+          MAFIA_KEYSTORE_PASSWORD: ${{ secrets.MAFIA_KEYSTORE_PASSWORD }}
+        run: gradle :engine:test :app:assembleRelease --no-daemon
+      - name: Verify signature
+        run: |
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -1)
+          AS=$(ls $ANDROID_HOME/build-tools/*/apksigner | tail -1)
+          $AS verify --verbose --print-certs "$APK"
+          mkdir -p out && cp "$APK" out/MafiaNight.apk && sha256sum out/MafiaNight.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mafia-night-release-apk
+          path: out/MafiaNight.apk
+      - name: Remove key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/mafia.jks"
