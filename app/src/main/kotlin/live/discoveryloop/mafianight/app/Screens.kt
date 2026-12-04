@@ -22,21 +22,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
-private val avatarColors = listOf(0xFF7C6CFF, 0xFF30A46C, 0xFFE5484D, 0xFFF5A524, 0xFF0091FF, 0xFFD6409F, 0xFF12A594, 0xFF8E4EC6)
 
 @Composable
 fun Avatar(name: String, size: Int = 40, dim: Boolean = false) {
-    val c = androidx.compose.ui.graphics.Color(avatarColors[(name.hashCode() and 0x7fffffff) % avatarColors.size])
     Box(
-        Modifier.size(size.dp).clip(CircleShape).background(if (dim) c.copy(alpha = 0.3f) else c),
+        Modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (dim) 0.5f else 1f)),
         contentAlignment = Alignment.Center
-    ) { Text(name.take(1).uppercase(), color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold, fontSize = (size * 0.42).sp) }
+    ) { Text(name.take(1).uppercase(), color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dim) 0.5f else 1f), fontWeight = FontWeight.SemiBold, fontSize = (size * 0.42).sp) }
 }
 
 @Composable
 fun BigButton(text: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
     Button(
-        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(20.dp),
+        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(containerColor = if (danger) Danger else MaterialTheme.colorScheme.primary),
         modifier = Modifier.fillMaxWidth().height(56.dp)
     ) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
@@ -45,7 +43,7 @@ fun BigButton(text: String, enabled: Boolean = true, danger: Boolean = false, on
 @Composable
 fun SoftButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
     FilledTonalButton(
-        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(20.dp),
+        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth().height(52.dp)
     ) { Text(text, fontSize = 16.sp) }
 }
@@ -53,7 +51,7 @@ fun SoftButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
 @Composable
 fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface).padding(18.dp),
+        modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surface).padding(14.dp),
         content = content
     )
 }
@@ -70,15 +68,15 @@ fun Countdown(deadline: Long, label: String = "") {
     LaunchedEffect(deadline) { while (true) { left = ((deadline - System.currentTimeMillis()) / 1000).coerceAtLeast(0); delay(250) } }
     if (deadline > 0) {
         val m = left / 60; val s = left % 60
-        Text((if (label.isNotEmpty()) "$label  " else "") + "%d:%02d".format(m, s), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+        Text((if (label.isNotEmpty()) "$label  " else "") + "%d:%02d".format(m, s), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
 @Composable
 fun Page(content: @Composable ColumnScope.() -> Unit) {
     Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp), content = content
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp), content = content
     )
 }
 
@@ -118,7 +116,7 @@ fun CreateScreen(vm: GameViewModel, error: String?) {
     var name by remember { mutableStateOf(vm.name) }
     Page {
         Title("Create room", "You will be the host and also play.")
-        OutlinedTextField(name, { name = it.take(16) }, label = { Text("Your name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp))
+        OutlinedTextField(name, { name = it.take(16) }, label = { Text("Your name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
         Card {
             Text("Before you open the room", fontWeight = FontWeight.Bold)
             Text("Turn on your phone's hotspot, or connect everyone to the same WiFi. The game works without internet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -136,7 +134,7 @@ fun JoinScreen(vm: GameViewModel, rooms: List<RoomFound>, error: String?) {
     var ip by remember { mutableStateOf("") }
     Page {
         Title("Join room", "Same WiFi or the host's hotspot.")
-        OutlinedTextField(name, { name = it.take(16) }, label = { Text("Your name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp))
+        OutlinedTextField(name, { name = it.take(16) }, label = { Text("Your name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
         Text("Rooms nearby", fontWeight = FontWeight.Bold)
         if (rooms.isEmpty()) Text("Looking for rooms...", color = MaterialTheme.colorScheme.onSurfaceVariant)
         rooms.forEach { r ->
@@ -146,7 +144,7 @@ fun JoinScreen(vm: GameViewModel, rooms: List<RoomFound>, error: String?) {
             }
         }
         Text("Not showing up? Enter the host address", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedTextField(ip, { ip = it.trim() }, label = { Text("Host address, e.g. 192.168.43.1") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp))
+        OutlinedTextField(ip, { ip = it.trim() }, label = { Text("Host address, e.g. 192.168.43.1") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
         SoftButton("Join by address", enabled = name.isNotBlank() && ip.isNotBlank()) {
@@ -236,20 +234,20 @@ fun RoleRevealScreen(vm: GameViewModel, ui: Ui) {
     Page {
         Title("Your role", "Press and hold the card. Release to hide it.")
         Box(
-            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(32.dp))
-                .background(if (shown) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp))
+                .background(if (shown) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
                 .pointerInput(Unit) { detectTapGestures(onPress = { shown = true; tryAwaitRelease(); shown = false }) },
             contentAlignment = Alignment.Center
         ) {
             if (!shown) Text("Hold to reveal", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
-                Text(roleLabel(ui.role), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White)
+                Text(roleLabel(ui.role), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary)
                 Spacer(Modifier.height(8.dp))
-                Text(roleBlurb(ui.role), textAlign = TextAlign.Center, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f))
+                Text(roleBlurb(ui.role), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f))
                 if (ui.role == "MAFIA") {
                     Spacer(Modifier.height(12.dp))
                     Text(if (ui.mates.isEmpty()) "You are the only mafia." else "Mafia team: " + ui.mates.joinToString { ui.name(it) },
-                        fontWeight = FontWeight.SemiBold, color = androidx.compose.ui.graphics.Color.White)
+                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimary)
                 }
             }
         }
@@ -266,7 +264,6 @@ fun NightScreen(vm: GameViewModel, ui: Ui, chat: List<String>) {
     var picked by remember(ui.night) { mutableStateOf<String?>(null) }
     var msg by remember { mutableStateOf("") }
     Page {
-        Text("\uD83C\uDF19", fontSize = 56.sp)
         Title("Night ${ui.night}", ui.narration)
         Countdown(ui.deadline)
         if (!ui.alive) {
@@ -294,7 +291,7 @@ fun NightScreen(vm: GameViewModel, ui: Ui, chat: List<String>) {
                     val sel = picked == p.id
                     val teamPicks = ui.picks.filterValues { it == p.id }.keys.map { ui.name(it) }
                     Card(Modifier.clickable(enabled = !blocked) { picked = p.id; vm.pick(p.id) }
-                        .then(if (sel) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(24.dp)) else Modifier)) {
+                        .then(if (sel) Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), RoundedCornerShape(16.dp)) else Modifier)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Avatar(p.name)
                             Column(Modifier.weight(1f)) {
@@ -302,7 +299,7 @@ fun NightScreen(vm: GameViewModel, ui: Ui, chat: List<String>) {
                                 if (blocked) Text("protected last night", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (teamPicks.isNotEmpty()) Text("chosen by ${teamPicks.joinToString()}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            if (sel) Text("\u2713", color = MaterialTheme.colorScheme.primary, fontSize = 22.sp)
+                            if (sel) Text("\u2713", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp)
                         }
                     }
                 }
@@ -310,7 +307,7 @@ fun NightScreen(vm: GameViewModel, ui: Ui, chat: List<String>) {
             if (ui.role == "MAFIA" && ui.night > 1 && ui.mates.isNotEmpty()) {
                 chat.takeLast(3).forEach { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(msg, { msg = it.take(100) }, placeholder = { Text("Mafia chat") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp))
+                    OutlinedTextField(msg, { msg = it.take(100) }, placeholder = { Text("Mafia chat") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp))
                     TextButton(onClick = { if (msg.isNotBlank()) { vm.sendChat(msg); msg = "" } }) { Text("Send") }
                 }
             }
@@ -323,10 +320,9 @@ fun NightScreen(vm: GameViewModel, ui: Ui, chat: List<String>) {
 @Composable
 fun MorningScreen(vm: GameViewModel, ui: Ui, result: Boolean) {
     Page {
-        Text(if (result) "\uD83D\uDDF3\uFE0F" else "\u2600\uFE0F", fontSize = 56.sp)
         Title(if (result) "Vote result" else "Morning", ui.narration)
         ui.detective?.let { (n, m) ->
-            Card { Text("Detective result", fontWeight = FontWeight.Bold); Text("$n is ${if (m) "MAFIA" else "not mafia"}", fontSize = 20.sp, color = if (m) Danger else Good) }
+            Card { Text("Detective result", fontWeight = FontWeight.Bold); Text("$n is ${if (m) "MAFIA" else "not mafia"}", fontSize = 20.sp, color = if (m) Danger else successColor()) }
         }
         if (result && ui.tally.isNotEmpty()) {
             Card {
@@ -377,11 +373,11 @@ fun VoteScreen(vm: GameViewModel, ui: Ui) {
             items(list) { p ->
                 val sel = picked == p.id
                 Card(Modifier.clickable(enabled = ui.alive) { picked = p.id; abstain = false; vm.vote(p.id) }
-                    .then(if (sel) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(24.dp)) else Modifier)) {
+                    .then(if (sel) Modifier.background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), RoundedCornerShape(16.dp)) else Modifier)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Avatar(p.name)
                         Text(p.name + if (p.id == ui.you) " (you)" else "", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                        if (sel) Text("\u2713", color = MaterialTheme.colorScheme.primary, fontSize = 22.sp)
+                        if (sel) Text("\u2713", color = MaterialTheme.colorScheme.onSurface, fontSize = 22.sp)
                     }
                 }
             }
@@ -395,8 +391,6 @@ fun VoteScreen(vm: GameViewModel, ui: Ui) {
 @Composable
 fun EndScreen(vm: GameViewModel, ui: Ui) {
     Page {
-        val townWon = ui.winner == "TOWN"
-        Text(if (townWon) "\uD83C\uDFD8\uFE0F" else "\uD83D\uDD2A", fontSize = 56.sp)
         Title(when (ui.winner) { "TOWN" -> "Town wins"; "MAFIA" -> "Mafia win"; else -> "Game over" }, ui.narration)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (ui.roles.isNotEmpty()) {
