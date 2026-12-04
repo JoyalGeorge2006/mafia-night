@@ -1,0 +1,431 @@
+package live.discoveryloop.mafianight.app
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+private val avatarColors = listOf(0xFF7C6CFF, 0xFF30A46C, 0xFFE5484D, 0xFFF5A524, 0xFF0091FF, 0xFFD6409F, 0xFF12A594, 0xFF8E4EC6)
+
+@Composable
+fun Avatar(name: String, size: Int = 40, dim: Boolean = false) {
+    val c = androidx.compose.ui.graphics.Color(avatarColors[(name.hashCode() and 0x7fffffff) % avatarColors.size])
+    Box(
+        Modifier.size(size.dp).clip(CircleShape).background(if (dim) c.copy(alpha = 0.3f) else c),
+        contentAlignment = Alignment.Center
+    ) { Text(name.take(1).uppercase(), color = androidx.compose.ui.graphics.Color.White, fontWeight = FontWeight.Bold, fontSize = (size * 0.42).sp) }
+}
+
+@Composable
+fun BigButton(text: String, enabled: Boolean = true, danger: Boolean = false, onClick: () -> Unit) {
+    Button(
+        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(20.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = if (danger) Danger else MaterialTheme.colorScheme.primary),
+        modifier = Modifier.fillMaxWidth().height(56.dp)
+    ) { Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold) }
+}
+
+@Composable
+fun SoftButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth().height(52.dp)
+    ) { Text(text, fontSize = 16.sp) }
+}
+
+@Composable
+fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface).padding(18.dp),
+        content = content
+    )
+}
+
+@Composable
+fun Title(text: String, sub: String? = null) {
+    Text(text, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+    if (sub != null) Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 15.sp)
+}
+
+@Composable
+fun Countdown(deadline: Long, label: String = "") {
+    var left by remember(deadline) { mutableStateOf(((deadline - System.currentTimeMillis()) / 1000).coerceAtLeast(0)) }
+    LaunchedEffect(deadline) { while (true) { left = ((deadline - System.currentTimeMillis()) / 1000).coerceAtLeast(0); delay(250) } }
+    if (deadline > 0) {
+        val m = left / 60; val s = left % 60
+        Text((if (label.isNotEmpty()) "$label  " else "") + "%d:%02d".format(m, s), fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+fun Page(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp), content = content
+    )
+}
+
+// ---- home / create / join ------------------------------------------------
+
+@Composable
+fun HomeScreen(vm: GameViewModel, error: String?) {
+    Page {
+        Spacer(Modifier.height(40.dp))
+        Title("Mafia Night", "Offline party game for your group. No internet needed.")
+        Spacer(Modifier.height(24.dp))
+        BigButton("Create room") { vm.go(Screen.CREATE) }
+        SoftButton("Join room") { vm.go(Screen.JOIN) }
+        var how by remember { mutableStateOf(false) }
+        SoftButton(if (how) "Hide how to play" else "How to play") { how = !how }
+        if (how) HowToPlay()
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+    }
+}
+
+@Composable
+fun HowToPlay() {
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        val cards = listOf(
+            "Goal" to "Town wins by finding every mafia. Mafia win when they equal the number of everyone else.",
+            "Night" to "Everyone closes eyes (or just looks at their phone). Mafia pick a victim. The doctor protects someone. The detective checks someone.",
+            "Day" to "Someone may be dead. Everyone talks out loud, then votes on their phone. Most votes is out. A tie means one re-vote.",
+            "Roles" to "Mafia, Doctor, Detective, Townsperson. Everyone gets a random role, the host too.",
+            "Setup" to "One phone creates the room. Turn on its hotspot (or use the same WiFi). Others join. 6 to 15 players."
+        )
+        items(cards) { (t, b) -> Card { Text(t, fontWeight = FontWeight.Bold, fontSize = 18.sp); Text(b, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+    }
+}
+
+@Composable
+fun CreateScreen(vm: GameViewModel, error: String?) {
+    var name by remember { mutableStateOf(vm.name) }
+    Page {
+        Title("Create room", "You will be the host and also play.")
+        OutlinedTextField(name, { name = it.take(16) }, label = { Text("Your name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp))
+        Card {
+            Text("Before you open the room", fontWeight = FontWeight.Bold)
+            Text("Turn on your phone's hotspot, or connect everyone to the same WiFi. The game works without internet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.weight(1f))
+        BigButton("Open room", enabled = name.isNotBlank()) { vm.createRoom(name.trim()) }
+        SoftButton("Back") { vm.go(Screen.HOME) }
+    }
+}
+
+@Composable
+fun JoinScreen(vm: GameViewModel, rooms: List<RoomFound>, error: String?) {
+    var name by remember { mutableStateOf(vm.name) }
+    var ip by remember { mutableStateOf("") }
+    Page {
+        Title("Join room", "Same WiFi or the host's hotspot.")
+        OutlinedTextField(name, { name = it.take(16) }, label = { Text("Your name") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp))
+        Text("Rooms nearby", fontWeight = FontWeight.Bold)
+        if (rooms.isEmpty()) Text("Looking for rooms...", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        rooms.forEach { r ->
+            Card(Modifier.clickable(enabled = name.isNotBlank()) { vm.join(name.trim(), r.host, r.port) }) {
+                Text("Room ${r.name}", fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                Text("Tap to join", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        Text("Not showing up? Enter the host address", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedTextField(ip, { ip = it.trim() }, label = { Text("Host address, e.g. 192.168.43.1") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp))
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Spacer(Modifier.weight(1f))
+        SoftButton("Join by address", enabled = name.isNotBlank() && ip.isNotBlank()) {
+            val host = ip.substringBefore(':'); val port = ip.substringAfter(':', "47321").toIntOrNull() ?: 47321
+            vm.join(name.trim(), host, port)
+        }
+        SoftButton("Back") { vm.go(Screen.HOME) }
+    }
+}
+
+// ---- lobby ------------------------------------------------------------------
+
+@Composable
+fun LobbyScreen(vm: GameViewModel, ui: Ui, hostInfo: String, error: String?) {
+    Page {
+        Title("Room ${ui.room}", if (ui.isHost) "Share this code. Others tap Join room." else "Waiting for the host to start.")
+        if (ui.isHost && hostInfo.isNotEmpty()) Text("Host address: $hostInfo", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("${ui.players.size} players. Need ${ui.minPlayers} to start. Mafia: ${ui.mafiaCount}", fontWeight = FontWeight.SemiBold)
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(ui.players) { p ->
+                Card {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Avatar(p.name)
+                        Column(Modifier.weight(1f)) {
+                            Text(p.name + if (p.id == ui.you) " (you)" else "", fontWeight = FontWeight.SemiBold)
+                            if (!p.online) Text("offline", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                        }
+                        if (ui.isHost && p.id != ui.you) TextButton(onClick = { vm.kick(p.id) }) { Text("Remove") }
+                    }
+                }
+            }
+            if (ui.isHost) item { SettingsPanel(ui) { vm.sendSettings(it) } }
+        }
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (ui.isHost) {
+            val need = ui.minPlayers - ui.players.size
+            BigButton(if (need > 0) "Need $need more" else "Start game", enabled = need <= 0) { vm.start() }
+        }
+        SoftButton("Leave room") { vm.leave() }
+    }
+}
+
+@Composable
+fun SettingsPanel(ui: Ui, onChange: (String) -> Unit) {
+    val s = ui.settings
+    fun b(k: String, d: Boolean) = s[k]?.toBooleanStrictOrNull() ?: d
+    fun i(k: String, d: Int) = s[k]?.toIntOrNull() ?: d
+    fun push(vararg over: Pair<String, String>) {
+        val m = LinkedHashMap(s); over.forEach { m[it.first] = it.second }
+        onChange(m.entries.joinToString(";") { it.key + "=" + it.value })
+    }
+    Card {
+        Text("Game settings", fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        ToggleRow("Doctor", b("doctor", true)) { push("doctor" to it.toString()) }
+        ToggleRow("Detective", b("detective", true)) { push("detective" to it.toString()) }
+        ToggleRow("Detective can check on night 1", b("night1", false)) { push("night1" to it.toString()) }
+        ToggleRow("Mafia must agree (unanimous)", b("unanimous", false)) { push("unanimous" to it.toString()) }
+        ToggleRow("Show role when someone dies", b("reveal", true)) { push("reveal" to it.toString()) }
+        StepRow("Night length (s)", i("night", 25), 10, 90, 5) { push("night" to it.toString()) }
+        StepRow("Discussion (s)", i("talk", 180), 30, 900, 30) { push("talk" to it.toString()) }
+        StepRow("Vote (s)", i("vote", 30), 10, 120, 5) { push("vote" to it.toString()) }
+    }
+}
+
+@Composable
+fun ToggleRow(label: String, value: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f)); Switch(value, onChange)
+    }
+}
+
+@Composable
+fun StepRow(label: String, value: Int, lo: Int, hi: Int, step: Int, onChange: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        TextButton(onClick = { onChange((value - step).coerceAtLeast(lo)) }) { Text("-") }
+        Text("$value", fontWeight = FontWeight.Bold)
+        TextButton(onClick = { onChange((value + step).coerceAtMost(hi)) }) { Text("+") }
+    }
+}
+
+// ---- role reveal ------------------------------------------------------------
+
+@Composable
+fun RoleRevealScreen(vm: GameViewModel, ui: Ui) {
+    var shown by remember { mutableStateOf(false) }
+    Page {
+        Title("Your role", "Press and hold the card. Release to hide it.")
+        Box(
+            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(32.dp))
+                .background(if (shown) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant)
+                .pointerInput(Unit) { detectTapGestures(onPress = { shown = true; tryAwaitRelease(); shown = false }) },
+            contentAlignment = Alignment.Center
+        ) {
+            if (!shown) Text("Hold to reveal", fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(24.dp)) {
+                Text(roleLabel(ui.role), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = androidx.compose.ui.graphics.Color.White)
+                Spacer(Modifier.height(8.dp))
+                Text(roleBlurb(ui.role), textAlign = TextAlign.Center, color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.9f))
+                if (ui.role == "MAFIA") {
+                    Spacer(Modifier.height(12.dp))
+                    Text(if (ui.mates.isEmpty()) "You are the only mafia." else "Mafia team: " + ui.mates.joinToString { ui.name(it) },
+                        fontWeight = FontWeight.SemiBold, color = androidx.compose.ui.graphics.Color.White)
+                }
+            }
+        }
+        Countdown(ui.deadline)
+        BigButton(if (ui.ready) "Waiting for others" else "I've seen my role", enabled = !ui.ready) { vm.ready() }
+        if (ui.isHost) SoftButton("Skip waiting") { vm.skip() }
+    }
+}
+
+// ---- night ------------------------------------------------------------------
+
+@Composable
+fun NightScreen(vm: GameViewModel, ui: Ui, chat: List<String>) {
+    var picked by remember(ui.night) { mutableStateOf<String?>(null) }
+    var msg by remember { mutableStateOf("") }
+    Page {
+        Text("\uD83C\uDF19", fontSize = 56.sp)
+        Title("Night ${ui.night}", ui.narration)
+        Countdown(ui.deadline)
+        if (!ui.alive) {
+            Card { Text("You are out. Stay quiet and watch.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        } else if (ui.night == 1 && ui.action == "NONE") {
+            Card { Text(if (ui.role == "MAFIA") "Mafia team: " + ui.mates.joinToString { ui.name(it) }.ifEmpty { "just you" } else "Close your eyes and wait. Nobody dies tonight.") }
+        } else {
+            val prompt = when (ui.action) {
+                "KILL" -> "Choose who to kill"
+                "PROTECT" -> "Choose who to protect"
+                "CHECK" -> "Choose who to check"
+                else -> "Choose someone" // fake grid for roles with no power, looks the same to everyone
+            }
+            Text(prompt, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            val candidates = ui.alivePlayers.filter { p ->
+                when (ui.action) {
+                    "KILL" -> p.id !in ui.mates && p.id != ui.you
+                    "CHECK" -> p.id != ui.you
+                    else -> true
+                }
+            }
+            LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(candidates) { p ->
+                    val blocked = ui.action == "PROTECT" && ui.noProtect == p.id
+                    val sel = picked == p.id
+                    val teamPicks = ui.picks.filterValues { it == p.id }.keys.map { ui.name(it) }
+                    Card(Modifier.clickable(enabled = !blocked) { picked = p.id; vm.pick(p.id) }
+                        .then(if (sel) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(24.dp)) else Modifier)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Avatar(p.name)
+                            Column(Modifier.weight(1f)) {
+                                Text(p.name + if (p.id == ui.you) " (you)" else "", fontWeight = FontWeight.SemiBold)
+                                if (blocked) Text("protected last night", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (teamPicks.isNotEmpty()) Text("chosen by ${teamPicks.joinToString()}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            if (sel) Text("\u2713", color = MaterialTheme.colorScheme.primary, fontSize = 22.sp)
+                        }
+                    }
+                }
+            }
+            if (ui.role == "MAFIA" && ui.night > 1 && ui.mates.isNotEmpty()) {
+                chat.takeLast(3).forEach { Text(it, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(msg, { msg = it.take(100) }, placeholder = { Text("Mafia chat") }, singleLine = true, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp))
+                    TextButton(onClick = { if (msg.isNotBlank()) { vm.sendChat(msg); msg = "" } }) { Text("Send") }
+                }
+            }
+        }
+    }
+}
+
+// ---- morning / day / vote ------------------------------------------------------
+
+@Composable
+fun MorningScreen(vm: GameViewModel, ui: Ui, result: Boolean) {
+    Page {
+        Text(if (result) "\uD83D\uDDF3\uFE0F" else "\u2600\uFE0F", fontSize = 56.sp)
+        Title(if (result) "Vote result" else "Morning", ui.narration)
+        ui.detective?.let { (n, m) ->
+            Card { Text("Detective result", fontWeight = FontWeight.Bold); Text("$n is ${if (m) "MAFIA" else "not mafia"}", fontSize = 20.sp, color = if (m) Danger else Good) }
+        }
+        if (result && ui.tally.isNotEmpty()) {
+            Card {
+                Text("Votes", fontWeight = FontWeight.Bold)
+                ui.tally.entries.sortedByDescending { it.value }.forEach { Text("${ui.name(it.key)}: ${it.value}") }
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Countdown(ui.deadline)
+        if (ui.isHost) SoftButton("Continue") { vm.skip() }
+        if (!ui.alive) Text("You are out. You can watch.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+fun DayScreen(vm: GameViewModel, ui: Ui) {
+    Page {
+        Title(ui.narration, "Talk it out in the room. Voting starts when the timer ends.")
+        Countdown(ui.deadline, "Discussion")
+        Text("Still in the game", fontWeight = FontWeight.Bold)
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(ui.players) { p ->
+                Card {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Avatar(p.name, dim = !p.alive)
+                        Text(p.name + if (p.id == ui.you) " (you)" else "", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        if (!p.alive) Text("out", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else if (!p.online) Text("offline", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        if (ui.isHost) SoftButton("Skip to vote") { vm.skip() }
+    }
+}
+
+@Composable
+fun VoteScreen(vm: GameViewModel, ui: Ui) {
+    var picked by remember(ui.narration, ui.candidates) { mutableStateOf<String?>(null) }
+    var abstain by remember(ui.narration, ui.candidates) { mutableStateOf(false) }
+    Page {
+        Title("Vote", ui.narration)
+        Countdown(ui.deadline)
+        Text("${ui.votesCast} of ${ui.votesExpected} voted", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (!ui.alive) Card { Text("You are out and cannot vote.") }
+        val list = ui.alivePlayers.filter { ui.candidates.isEmpty() || it.id in ui.candidates }
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            items(list) { p ->
+                val sel = picked == p.id
+                Card(Modifier.clickable(enabled = ui.alive) { picked = p.id; abstain = false; vm.vote(p.id) }
+                    .then(if (sel) Modifier.background(MaterialTheme.colorScheme.primary.copy(alpha = 0.25f), RoundedCornerShape(24.dp)) else Modifier)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Avatar(p.name)
+                        Text(p.name + if (p.id == ui.you) " (you)" else "", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        if (sel) Text("\u2713", color = MaterialTheme.colorScheme.primary, fontSize = 22.sp)
+                    }
+                }
+            }
+        }
+        SoftButton(if (abstain) "Abstaining \u2713" else "Abstain", enabled = ui.alive) { picked = null; abstain = true; vm.vote(null) }
+    }
+}
+
+// ---- end ---------------------------------------------------------------------
+
+@Composable
+fun EndScreen(vm: GameViewModel, ui: Ui) {
+    Page {
+        val townWon = ui.winner == "TOWN"
+        Text(if (townWon) "\uD83C\uDFD8\uFE0F" else "\uD83D\uDD2A", fontSize = 56.sp)
+        Title(when (ui.winner) { "TOWN" -> "Town wins"; "MAFIA" -> "Mafia win"; else -> "Game over" }, ui.narration)
+        LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ui.roles.isNotEmpty()) {
+                item { Text("Everyone's role", fontWeight = FontWeight.Bold) }
+                items(ui.players) { p ->
+                    Card {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Avatar(p.name, dim = !p.alive)
+                            Text(p.name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                            Text(roleLabel(ui.roles[p.id]), color = if (ui.roles[p.id] == "MAFIA") Danger else MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+            }
+            if (ui.log.isNotEmpty()) {
+                item { Spacer(Modifier.height(6.dp)); Text("Timeline", fontWeight = FontWeight.Bold) }
+                items(ui.log) { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+        }
+        BigButton("Back to home") { vm.leave() }
+    }
+}
+
+@Composable
+fun ReconnectBar(error: String?, onRejoin: () -> Unit) {
+    Box(Modifier.fillMaxSize().statusBarsPadding().padding(12.dp), contentAlignment = Alignment.TopCenter) {
+        Card(Modifier.clickable { onRejoin() }) {
+            Text(error ?: "Disconnected from the host", color = MaterialTheme.colorScheme.error)
+            Text("Tap to rejoin", fontWeight = FontWeight.Bold)
+        }
+    }
+}

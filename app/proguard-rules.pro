@@ -1,0 +1,1 @@
+-keep class live.discoveryloop.mafianight.** { *; }
