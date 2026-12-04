@@ -169,6 +169,13 @@ fun JoinScreen(vm: GameViewModel, rooms: List<RoomFound>, error: String?) {
         OutlinedTextField(ip, { ip = it.trim() }, label = { Text("Host address, e.g. 192.168.43.1") }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp))
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.weight(1f))
+        val scan = androidx.activity.compose.rememberLauncherForActivityResult(com.journeyapps.barcodescanner.ScanContract()) { r ->
+            val hp = r.contents?.let { parseJoinPayload(it) }
+            if (hp != null && name.isNotBlank()) vm.join(name.trim(), hp.first, hp.second)
+        }
+        SoftButton("Scan host's QR code", enabled = name.isNotBlank()) {
+            scan.launch(com.journeyapps.barcodescanner.ScanOptions().setBeepEnabled(false).setOrientationLocked(true).setPrompt("Scan the QR code on the host's phone"))
+        }
         SoftButton("Join by address", enabled = name.isNotBlank() && ip.isNotBlank()) {
             val host = ip.substringBefore(':'); val port = ip.substringAfter(':', "47321").toIntOrNull() ?: 47321
             vm.join(name.trim(), host, port)
@@ -183,7 +190,13 @@ fun JoinScreen(vm: GameViewModel, rooms: List<RoomFound>, error: String?) {
 fun LobbyScreen(vm: GameViewModel, ui: Ui, hostInfo: String, error: String?) {
     Page {
         Title("Room ${ui.room}", if (ui.isHost) "Share this code. Others tap Join room." else "Waiting for the host to start.")
-        if (ui.isHost && hostInfo.isNotEmpty()) Text("Host address: $hostInfo", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (ui.isHost && hostInfo.isNotEmpty()) {
+            Text("Host address: $hostInfo", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            var showQr by remember { mutableStateOf(false) }
+            SoftButton(if (showQr) "Hide QR code" else "Show QR code to join") { showQr = !showQr }
+            if (showQr) androidx.compose.foundation.Image(qrBitmap(joinPayload(hostInfo, ui.room)), "Join QR code",
+                Modifier.size(200.dp).align(Alignment.CenterHorizontally).clip(RoundedCornerShape(12.dp)))
+        }
         Text("${ui.players.size} players. Need ${ui.minPlayers} to start. Mafia: ${ui.mafiaCount}", fontWeight = FontWeight.SemiBold)
         LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             items(ui.players) { p ->
