@@ -218,4 +218,59 @@ class HostControllerTest {
         assertEquals(Message("ping"), Message.decode("ping"))
         assertNull(Message.decode("  "))
     }
+
+    @Test fun hostCanLowerPlayersNeededToStart() {
+        val (c, ids) = room(4, Settings(minPlayers = 4))
+        assertEquals("4", c.viewFor(ids[0]).fields["minPlayers"])
+        assertNull(c.start(ids[0]))
+        val (c2, ids2) = room(3, Settings(minPlayers = 4))
+        assertEquals("Need 1 more player", c2.start(ids2[0]))
+        val (c3, ids3) = room(3, Settings(minPlayers = 1)) // never below the hard minimum of 4
+        assertEquals("Need 1 more player", c3.start(ids3[0]))
+    }
+
+    @Test fun settingsParsingValidatesMinAndMafia() {
+        val s = GameServer.parseSettings("min=2;mafia=9", Settings())
+        assertEquals(GameEngine.ABS_MIN_PLAYERS, s.minPlayers)
+        assertEquals(7, s.mafiaCountOverride)
+        assertNull(GameServer.parseSettings("mafia=0", s).mafiaCountOverride)
+        assertEquals(9, GameServer.parseSettings("min=9", Settings()).minPlayers)
+    }
+
+    @Test fun mafiaOverrideIsCappedBelowHalf() {
+        val (c, ids) = room(5, Settings(minPlayers = 4, mafiaCountOverride = 5))
+        assertNull(c.start(ids[0]))
+        assertEquals(2, c.engineSnapshot()!!.players.count { it.role == Role.MAFIA })
+    }
+
+    @Test fun fakePlayersFillTheLobbyAndPlayWholeGame() {
+        val c = ctl(Settings(minPlayers = 4))
+        val host = c.join("Joyal", null).first!!
+        c.setBots(host, 3)
+        assertEquals(4, c.playerCount())
+        assertEquals("3", c.viewFor(host).fields["bots"])
+        c.setBots(host, 1); assertEquals(2, c.playerCount())
+        c.setBots(host, 3)
+        assertNull(c.start(host))
+        c.ready(host) // fake players are already ready
+        assertEquals(Phase.NIGHT, c.phaseNow())
+        repeat(60) { if (c.phaseNow() != Phase.ENDED) sched.advance(31_000) }
+        assertEquals(Phase.ENDED, c.phaseNow())
+    }
+
+    @Test fun onlyHostSetsFakePlayersAndOnlyInLobby() {
+        val (c, ids) = room(2)
+        c.setBots(ids[1], 3); assertEquals(2, c.playerCount())
+        c.setBots(ids[0], 3); assertEquals(5, c.playerCount())
+        c.kick(ids[0], c.playerIds().last()); assertEquals(4, c.playerCount())
+    }
+
+    @Test fun realPlayerTakesTheSlotOfAFakeOneWhenFull() {
+        val c = ctl()
+        val host = c.join("Joyal", null).first!!
+        c.setBots(host, 14)
+        assertEquals(15, c.playerCount())
+        assertNotNull(c.join("Late", null).first)
+        assertEquals(15, c.playerCount())
+    }
 }

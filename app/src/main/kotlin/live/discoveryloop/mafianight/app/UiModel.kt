@@ -33,7 +33,8 @@ data class Ui(
     val tally: Map<String, Int> = emptyMap(),
     val roles: Map<String, String> = emptyMap(),
     val winner: String = "",
-    val log: List<String> = emptyList()
+    val log: List<String> = emptyList(),
+    val bots: Int = 0
 ) {
     fun name(id: String) = players.firstOrNull { it.id == id }?.name ?: "?"
     val alivePlayers get() = players.filter { it.alive }
@@ -59,7 +60,8 @@ data class Ui(
                 candidates = (f["candidates"] ?: "").split(',').filter { it.isNotEmpty() },
                 ready = f["ready"] == "1", tally = kv(f["tally"]).mapValues { it.value.toIntOrNull() ?: 0 },
                 roles = kv(f["roles"]), winner = f["winner"] ?: "",
-                log = (f["log"] ?: "").split('|').filter { it.isNotEmpty() }
+                log = (f["log"] ?: "").split('|').filter { it.isNotEmpty() },
+                bots = f["bots"]?.toIntOrNull() ?: 0
             )
         }
     }

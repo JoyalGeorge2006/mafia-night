@@ -13,6 +13,7 @@ class GameEngine(
 ) {
     companion object {
         const val MIN_PLAYERS = 6
+        const val ABS_MIN_PLAYERS = 4
         const val MAX_PLAYERS = 15
 
         fun defaultMafiaCount(players: Int): Int = when {
@@ -63,9 +64,12 @@ class GameEngine(
         return raw.coerceIn(1, maxOf(1, (n - 1) / 2))
     }
 
+    /** Players needed to start, from the host's setting, never below the hard minimum. */
+    fun needed(): Int = settings.minPlayers.coerceIn(ABS_MIN_PLAYERS, MAX_PLAYERS)
+
     fun canStart(): String? = when {
         phase != Phase.LOBBY -> "Game already started"
-        playerMap.size < MIN_PLAYERS -> "Need ${MIN_PLAYERS - playerMap.size} more players"
+        playerMap.size < needed() -> "Need ${needed() - playerMap.size} more player${if (needed() - playerMap.size == 1) "" else "s"}"
         playerMap.size > MAX_PLAYERS -> "Too many players (max $MAX_PLAYERS)"
         else -> null
     }

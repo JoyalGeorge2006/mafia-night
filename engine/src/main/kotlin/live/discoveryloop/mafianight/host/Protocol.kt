@@ -53,6 +53,7 @@ object C2H {
     const val SKIP = "skip"          // host only: skip timer
     const val START = "start"        // host only
     const val KICK = "kick"          // host only, id
+    const val BOTS = "bots"          // host only, n = number of fake test players
     const val SETTINGS = "settings"  // host only
     const val LEAVE = "leave"
     const val PING = "ping"

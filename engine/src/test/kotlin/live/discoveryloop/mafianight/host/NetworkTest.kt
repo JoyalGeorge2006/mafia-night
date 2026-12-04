@@ -84,4 +84,14 @@ class NetworkTest {
     @Test fun roomCodeShape() {
         repeat(50) { assertTrue(Regex("[A-HJ-NP-Z]{4}").matches(GameServer.newRoomCode())) }
     }
+
+    @Test fun lanPicksWifiOrHotspotNotMobileData() {
+        assertNull(Lan.pick(listOf("rmnet_data0" to "100.101.18.136")))
+        assertNull(Lan.pick(listOf("rmnet0" to "10.20.30.40", "tun0" to "10.8.0.2")))
+        assertEquals("192.168.43.1", Lan.pick(listOf("rmnet_data0" to "100.101.18.136", "ap0" to "192.168.43.1")))
+        assertEquals("192.168.1.7", Lan.pick(listOf("rmnet_data1" to "10.1.2.3", "wlan0" to "192.168.1.7")))
+        assertEquals("172.20.10.1", Lan.pick(listOf("swlan0" to "172.20.10.1")))
+        assertFalse(Lan.isPrivateLan("100.64.0.1")); assertFalse(Lan.isPrivateLan("8.8.8.8")); assertFalse(Lan.isPrivateLan("172.32.0.1"))
+        assertTrue(Lan.isPrivateLan("172.31.9.9"))
+    }
 }

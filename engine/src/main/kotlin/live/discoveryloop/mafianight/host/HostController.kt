@@ -34,6 +34,8 @@ class HostController(
     private var morningText = ""
     private var paused = false
     private var nextId = 1
+    private val bots = LinkedHashSet<String>() // fake test players, host only
+    private val botNames = listOf("Anu", "Ravi", "Mia", "Sam", "Neha", "Kiran", "Leo", "Zoe", "Dev", "Ira", "Max", "Tia", "Jay", "Eli")
 
     // ---- membership -----------------------------------------------------
 
@@ -49,6 +51,7 @@ class HostController(
             }
         }
         if (phase != Phase.LOBBY) return null to "Game already started"
+        if (lobby.size >= GameEngine.MAX_PLAYERS && bots.isNotEmpty()) { val b = bots.last(); bots -= b; lobby.remove(b); online -= b }
         if (lobby.size >= GameEngine.MAX_PLAYERS) return null to "Room is full"
         var finalName = clean
         var n = 2
@@ -62,6 +65,19 @@ class HostController(
     }
 
     fun isHost(id: String) = id == hostId
+
+    /** Test mode: set how many fake players are in the lobby. Host only, lobby only. Fake players act on their own. */
+    fun setBots(byId: String, n: Int) = synchronized(lock) {
+        if (byId != hostId || phase != Phase.LOBBY) return@synchronized
+        val want = n.coerceIn(0, GameEngine.MAX_PLAYERS - 1)
+        while (bots.size > want) { val b = bots.last(); bots -= b; lobby.remove(b); online -= b }
+        while (bots.size < want && lobby.size < GameEngine.MAX_PLAYERS) {
+            val base = botNames.firstOrNull { nm -> lobby.values.none { it.equals(nm, true) } } ?: "Bot${nextId}"
+            val id = "b" + (nextId++)
+            lobby[id] = base; bots += id; online += id
+        }
+        pushAll()
+    }
 
     fun disconnect(id: String) = synchronized(lock) {
         online -= id
@@ -86,6 +102,7 @@ class HostController(
     fun kick(byId: String, targetId: String) = synchronized(lock) {
         if (byId != hostId || targetId == hostId) return@synchronized
         if (!lobby.containsKey(targetId)) return@synchronized
+        if (targetId in bots) { bots -= targetId; lobby.remove(targetId); online -= targetId; pushAll(); return@synchronized }
         send(targetId, Message(H2C.KICKED))
         online -= targetId
         val e = engine
@@ -109,7 +126,7 @@ class HostController(
         e.canStart()?.let { return it }
         e.start()
         engine = e
-        ready.clear()
+        ready.clear(); ready += bots
         enter(Phase.ROLE_REVEAL, REVEAL_MS)
         null
     }
@@ -175,6 +192,32 @@ class HostController(
         timer = scheduler.schedule(ms) { synchronized(lock) { timeout() } }
         if (p == Phase.NIGHT) mafiaChat.clear()
         pushAll()
+        if (bots.isNotEmpty()) botsAct(p)
+    }
+
+    /** Fake test players: pick night targets and vote at random so one phone can play a whole game. */
+    private fun botsAct(p: Phase) {
+        val e = engine ?: return
+        val shuffled = { e.alive.map { it.id }.shuffled(random) }
+        if (p == Phase.NIGHT) {
+            e.players.filter { it.id in bots && it.alive }.forEach { b ->
+                for (t in shuffled()) {
+                    val r = when (b.role) {
+                        Role.MAFIA -> e.submitMafiaVote(b.id, t)
+                        Role.DOCTOR -> e.submitDoctor(b.id, t)
+                        Role.DETECTIVE -> e.submitDetective(b.id, t)
+                        Role.TOWN -> EngineResult.Ok
+                    }
+                    if (r is EngineResult.Ok) break
+                }
+            }
+            pushAll()
+        } else if (p == Phase.VOTE) {
+            e.players.filter { it.id in bots && it.alive }.forEach { b ->
+                for (t in shuffled().filter { it != b.id }) { if (e.castVote(b.id, t) is EngineResult.Ok) break }
+            }
+            if (e.votesCast() >= e.votesExpected()) timeout() else pushAll()
+        }
     }
 
     private fun timeout() {
@@ -266,7 +309,8 @@ class HostController(
         f["narration"] = narration()
         f["secondsLeft"] = if (phase == Phase.LOBBY || phase == Phase.ENDED) "0" else ((deadline - scheduler.now()).coerceAtLeast(0) / 1000).toString()
         f["deadline"] = deadline.toString()
-        f["minPlayers"] = GameEngine.MIN_PLAYERS.toString()
+        f["minPlayers"] = GameEngine(lobby.toList(), settings).needed().toString()
+        if (phase == Phase.LOBBY) f["bots"] = bots.size.toString()
         if (phase == Phase.LOBBY) {
             f["mafiaCount"] = GameEngine(lobby.toList(), settings).mafiaCount().toString()
             f["settings"] = settingsString(settings)
@@ -318,16 +362,17 @@ class HostController(
 
     fun settingsString(s: Settings) =
         "doctor=${s.doctor};detective=${s.detective};night1=${s.detectiveChecksNight1};unanimous=${s.mafiaKillRule == MafiaKillRule.UNANIMOUS};" +
-            "reveal=${s.revealRoleOnDeath};night=${s.nightSeconds};talk=${s.discussionSeconds};vote=${s.voteSeconds}"
+            "reveal=${s.revealRoleOnDeath};night=${s.nightSeconds};talk=${s.discussionSeconds};vote=${s.voteSeconds};" +
+            "min=${s.minPlayers};mafia=${s.mafiaCountOverride ?: 0}"
 
     private fun pushAll() {
         val ids = lobby.keys.toList()
-        ids.forEach { if (it in online) send(it, viewFor(it)) }
+        ids.forEach { if (it in online && it !in bots) send(it, viewFor(it)) }
     }
 
     private fun pushMafia() {
         val e = engine ?: return
-        e.players.filter { it.role == Role.MAFIA }.forEach { if (it.id in online) send(it.id, viewFor(it.id)) }
+        e.players.filter { it.role == Role.MAFIA }.forEach { if (it.id in online && it.id !in bots) send(it.id, viewFor(it.id)) }
     }
 
     /** Push a fresh view to everyone online (used after a connection is registered). */

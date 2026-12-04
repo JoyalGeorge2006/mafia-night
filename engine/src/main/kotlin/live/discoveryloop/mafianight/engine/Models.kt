@@ -29,7 +29,9 @@ data class Settings(
     val revealRoleOnDeath: Boolean = true,
     val nightSeconds: Int = 25,
     val discussionSeconds: Int = 180,
-    val voteSeconds: Int = 30
+    val voteSeconds: Int = 30,
+    /** Players needed to start. Host can lower it down to GameEngine.ABS_MIN_PLAYERS. */
+    val minPlayers: Int = 6
 )
 
 data class NightResult(

@@ -51,8 +51,8 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Used only by the screenshot test: shows a fixed screen with fake state. No network. */
-    fun showDemo(screen: Screen, ui: Ui, chat: List<String> = emptyList(), hostInfo: String = "") {
-        _ui.value = ui; _chat.value = chat; _hostInfo.value = hostInfo; _connected.value = true; _error.value = null; _screen.value = screen
+    fun showDemo(screen: Screen, ui: Ui, chat: List<String> = emptyList(), hostInfo: String = "", netOk: Boolean = true) {
+        _netOk.value = netOk; _ui.value = ui; _chat.value = chat; _hostInfo.value = hostInfo; _connected.value = true; _error.value = null; _screen.value = screen
     }
 
     fun clearError() { _error.value = null }
@@ -70,8 +70,10 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
                 amHost = true
                 val ctx = getApplication<Application>()
                 ContextCompat.startForegroundService(ctx, Intent(ctx, KeepAliveService::class.java))
-                discovery.register(code, s.port)
-                _hostInfo.value = "${localIp() ?: "unknown"}:${s.port}"
+                val ip = localIp()
+                _netOk.value = ip != null
+                _hostInfo.value = if (ip != null) "$ip:${s.port}" else ""
+                if (ip != null) discovery.register(code, s.port)
                 connectTo("127.0.0.1", s.port, playerName, null)
             } catch (e: Exception) {
                 _error.value = "Could not open a room: ${e.message ?: "unknown error"}. Is another room already open?"
@@ -79,13 +81,31 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         }.start()
     }
 
-    private fun localIp(): String? = try {
-        NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
-            .flatMap { it.inetAddresses.toList() }.filterIsInstance<Inet4Address>()
-            .map { it.hostAddress ?: "" }
-            .sortedBy { if (it.startsWith("192.168.") || it.startsWith("172.") || it.startsWith("10.")) 0 else 1 }
-            .firstOrNull()
+    /** Wi-Fi / hotspot address that other phones can reach, or null (for example on mobile data only). */
+    fun localIp(): String? = try {
+        Lan.pick(NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+            .flatMap { ni -> ni.inetAddresses.toList().filterIsInstance<Inet4Address>().map { ni.name to (it.hostAddress ?: "") } })
     } catch (_: Exception) { null }
+
+    private val _netOk = MutableStateFlow(true)
+    /** False when the host phone has no Wi-Fi or hotspot address, so nobody can join. */
+    val netOk: StateFlow<Boolean> = _netOk.asStateFlow()
+
+    /** Re-reads the Wi-Fi/hotspot address, updates the shown address and QR, and re-announces the room if it changed. */
+    fun refreshNetwork() {
+        Thread {
+            val ip = localIp()
+            val srv = server ?: return@Thread
+            val info = if (ip != null) "$ip:${srv.port}" else ""
+            _netOk.value = ip != null
+            if (info != _hostInfo.value) {
+                _hostInfo.value = info
+                if (ip != null) { discovery.unregister(); discovery.register(srv.roomCode, srv.port) }
+            }
+        }.start()
+    }
+
+    fun setBots(n: Int) = client?.send(Message.of(C2H.BOTS, "n" to n.toString()))
 
     // ---- join -----------------------------------------------------------
 

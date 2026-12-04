@@ -1,5 +1,6 @@
 package live.discoveryloop.mafianight.host
 
+import live.discoveryloop.mafianight.engine.GameEngine
 import live.discoveryloop.mafianight.engine.MafiaKillRule
 import live.discoveryloop.mafianight.engine.Settings
 import java.io.BufferedReader
@@ -13,7 +14,7 @@ import kotlin.random.Random
 
 /** TCP line server that runs on the host phone. One line per message, see [Message]. */
 class GameServer(
-    private val roomCode: String,
+    val roomCode: String,
     port: Int = DEFAULT_PORT,
     settings: Settings = Settings(),
     private val scheduler: Scheduler = RealScheduler()
@@ -36,7 +37,9 @@ class GameServer(
                 revealRoleOnDeath = m["reveal"]?.toBooleanStrictOrNull() ?: base.revealRoleOnDeath,
                 nightSeconds = i("night", base.nightSeconds, 10, 90),
                 discussionSeconds = i("talk", base.discussionSeconds, 30, 900),
-                voteSeconds = i("vote", base.voteSeconds, 10, 120)
+                voteSeconds = i("vote", base.voteSeconds, 10, 120),
+                minPlayers = i("min", base.minPlayers, GameEngine.ABS_MIN_PLAYERS, GameEngine.MAX_PLAYERS),
+                mafiaCountOverride = (m["mafia"]?.toIntOrNull() ?: (base.mafiaCountOverride ?: 0)).let { if (it <= 0) null else it.coerceIn(1, 7) }
             )
         }
     }
@@ -125,6 +128,7 @@ class GameServer(
             C2H.START -> controller.start(id)?.let { err ->
                 synchronized(c) { c.out.println(Message.of(H2C.ERROR, "reason" to err).encode()) }
             }
+            C2H.BOTS -> m["n"]?.toIntOrNull()?.let { controller.setBots(id, it) }
             C2H.KICK -> m["id"]?.let { controller.kick(id, it) }
             C2H.SETTINGS -> m["s"]?.let { controller.setSettings(id, parseSettings(it, controller.settings)) }
             C2H.LEAVE -> { controller.leave(id); conns.remove(id); try { c.socket.close() } catch (_: Exception) {} }
