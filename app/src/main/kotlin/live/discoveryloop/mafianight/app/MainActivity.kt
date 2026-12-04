@@ -41,6 +41,17 @@ class MainActivity : ComponentActivity() {
             val connected by vm.connected.collectAsStateWithLifecycle()
 
             LaunchedEffect(screen) { if (screen == Screen.CREATE || screen == Screen.JOIN) askPerms() }
+            val focus = androidx.compose.ui.platform.LocalFocusManager.current
+            // Leaving the name field: drop focus and force the keyboard down once a game screen is up (retry, the window may attach late).
+            LaunchedEffect(screen, ui.phase) {
+                if (screen == Screen.GAME) {
+                    focus.clearFocus(true)
+                    repeat(4) {
+                        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.ime())
+                        kotlinx.coroutines.delay(300)
+                    }
+                }
+            }
             val night = screen == Screen.GAME && ui.phase == "NIGHT"
             BackHandler(enabled = screen != Screen.HOME) {
                 if (screen == Screen.GAME) vm.leave() else vm.go(Screen.HOME)

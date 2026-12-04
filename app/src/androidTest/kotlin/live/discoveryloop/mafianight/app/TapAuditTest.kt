@@ -109,7 +109,7 @@ class TapAuditTest {
         // Start and play the first rounds
         waitText("Start game"); tapText("Start game")
         waitText("Your role", 10000)
-        val card = rule.onNodeWithText("Hold to reveal")
+        val card = rule.onNodeWithTag("roleCard")
         card.performTouchInput { down(center) }
         rule.waitUntil(5000) { has("Detective") || has("Doctor") || has("Mafia") || has("Townsperson") }
         shot("24-role-held")

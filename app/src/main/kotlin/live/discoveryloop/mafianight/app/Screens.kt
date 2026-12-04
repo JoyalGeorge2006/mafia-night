@@ -344,7 +344,7 @@ fun RoleRevealScreen(vm: GameViewModel, ui: Ui) {
     Page {
         Title("Your role", "Press and hold the card. Release to hide it.")
         Box(
-            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(16.dp))
+            Modifier.fillMaxWidth().weight(1f).testTag("roleCard").clip(RoundedCornerShape(16.dp))
                 .background(if (shown) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface)
                 .pointerInput(Unit) { detectTapGestures(onPress = { shown = true; tryAwaitRelease(); shown = false }) },
             contentAlignment = Alignment.Center
