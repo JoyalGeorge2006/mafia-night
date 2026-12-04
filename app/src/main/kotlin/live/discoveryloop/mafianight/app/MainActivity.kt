@@ -22,9 +22,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        val need = mutableListOf<String>()
-        if (Build.VERSION.SDK_INT >= 33) { need += Manifest.permission.POST_NOTIFICATIONS; need += Manifest.permission.NEARBY_WIFI_DEVICES }
-        if (need.isNotEmpty()) perms.launch(need.toTypedArray())
+        // Permissions are asked once, only when the player opens Create or Join, not at launch.
+        val askPerms = {
+            val prefs = getSharedPreferences("mn", MODE_PRIVATE)
+            if (Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("permsAsked", false)) {
+                prefs.edit().putBoolean("permsAsked", true).apply()
+                perms.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.NEARBY_WIFI_DEVICES))
+            }
+        }
 
         setContent {
             val screen by vm.screen.collectAsStateWithLifecycle()
@@ -35,6 +40,7 @@ class MainActivity : ComponentActivity() {
             val hostInfo by vm.hostInfo.collectAsStateWithLifecycle()
             val connected by vm.connected.collectAsStateWithLifecycle()
 
+            LaunchedEffect(screen) { if (screen == Screen.CREATE || screen == Screen.JOIN) askPerms() }
             val night = screen == Screen.GAME && ui.phase == "NIGHT"
             BackHandler(enabled = screen != Screen.HOME) {
                 if (screen == Screen.GAME) vm.leave() else vm.go(Screen.HOME)

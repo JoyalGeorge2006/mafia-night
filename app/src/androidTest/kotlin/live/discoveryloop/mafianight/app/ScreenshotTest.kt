@@ -10,6 +10,10 @@ import java.io.FileOutputStream
 
 /** Runs the real MainActivity on an emulator, feeds it fixed states, and saves a PNG of each screen. */
 class ScreenshotTest {
+    @get:org.junit.Rule
+    val grant: androidx.test.rule.GrantPermissionRule = androidx.test.rule.GrantPermissionRule.grant(
+        "android.permission.POST_NOTIFICATIONS", "android.permission.NEARBY_WIFI_DEVICES", "android.permission.CAMERA")
+
     private val names = listOf("Joyal", "Anu", "Ravi", "Mia", "Sam", "Neha", "Kiran")
     private fun players(dead: Set<String> = emptySet()) = names.map { PlayerRow(it.lowercase(), it, it.lowercase() !in dead, true) }
 
