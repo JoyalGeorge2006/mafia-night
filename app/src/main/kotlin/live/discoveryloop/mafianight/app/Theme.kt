@@ -95,6 +95,11 @@ private val AstryxShapes = Shapes(
 @Composable
 fun MafiaTheme(forceDark: Boolean = false, content: @Composable () -> Unit) {
     val d = forceDark || isSystemInDarkTheme()
+    val view = androidx.compose.ui.platform.LocalView.current
+    if (!view.isInEditMode) androidx.compose.runtime.SideEffect {
+        val w = (view.context as? android.app.Activity)?.window
+        if (w != null) androidx.core.view.WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = !d; isAppearanceLightNavigationBars = !d }
+    }
     MaterialTheme(colorScheme = if (d) DarkColors else LightColors, shapes = AstryxShapes, typography = AstryxTypography, content = content)
 }
 
