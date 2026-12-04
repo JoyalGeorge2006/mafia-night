@@ -23,12 +23,34 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 
 
+/** No profile picture: a blue gradient with film grain. Random per player, but seeded by the name so it is the same on every screen and phone. */
 @Composable
 fun Avatar(name: String, size: Int = 40, dim: Boolean = false) {
-    Box(
-        Modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = if (dim) 0.5f else 1f)),
-        contentAlignment = Alignment.Center
-    ) { Text(name.take(1).uppercase(), color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dim) 0.5f else 1f), fontWeight = FontWeight.SemiBold, fontSize = (size * 0.42).sp) }
+    val seed = name.lowercase().hashCode()
+    val rnd = remember(seed) { java.util.Random(seed.toLong()) }
+    val hueA = remember(seed) { 200f + java.util.Random(seed.toLong()).nextInt(45) }
+    val hueB = remember(seed) { 215f + java.util.Random(seed.toLong() * 31).nextInt(40) }
+    val angle = remember(seed) { java.util.Random(seed.toLong() * 17).nextInt(4) }
+    val grain = remember(seed) { val r = java.util.Random(seed.toLong() * 7); List(160) { Triple(r.nextFloat(), r.nextFloat(), r.nextFloat()) } }
+    val c1 = androidx.compose.ui.graphics.Color.hsv(hueA, 0.55f, 0.95f)
+    val c2 = androidx.compose.ui.graphics.Color.hsv(hueB, 0.85f, 0.55f)
+    Box(Modifier.size(size.dp).clip(CircleShape), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val w = this.size.width; val h = this.size.height
+            val (st, en) = when (angle) {
+                0 -> androidx.compose.ui.geometry.Offset(0f, 0f) to androidx.compose.ui.geometry.Offset(w, h)
+                1 -> androidx.compose.ui.geometry.Offset(w, 0f) to androidx.compose.ui.geometry.Offset(0f, h)
+                2 -> androidx.compose.ui.geometry.Offset(0f, h) to androidx.compose.ui.geometry.Offset(w, 0f)
+                else -> androidx.compose.ui.geometry.Offset(w / 2, 0f) to androidx.compose.ui.geometry.Offset(w / 2, h)
+            }
+            drawRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(c1, c2), st, en), alpha = if (dim) 0.45f else 1f)
+            grain.forEach { (x, y, t) ->
+                drawCircle(if (t > 0.5f) androidx.compose.ui.graphics.Color.White.copy(alpha = 0.22f) else androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.18f),
+                    radius = 0.6f * density, center = androidx.compose.ui.geometry.Offset(x * w, y * h))
+            }
+        }
+        Text(name.take(1).uppercase(), color = androidx.compose.ui.graphics.Color.White.copy(alpha = if (dim) 0.6f else 1f), fontWeight = FontWeight.SemiBold, fontSize = (size * 0.42).sp)
+    }
 }
 
 @Composable

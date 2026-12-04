@@ -50,6 +50,11 @@ class GameViewModel(app: Application) : AndroidViewModel(app) {
         if (s == Screen.JOIN) discovery.startDiscovery { _rooms.value = it } else discovery.stopDiscovery()
     }
 
+    /** Used only by the screenshot test: shows a fixed screen with fake state. No network. */
+    fun showDemo(screen: Screen, ui: Ui, chat: List<String> = emptyList(), hostInfo: String = "") {
+        _ui.value = ui; _chat.value = chat; _hostInfo.value = hostInfo; _connected.value = true; _error.value = null; _screen.value = screen
+    }
+
     fun clearError() { _error.value = null }
 
     // ---- host -----------------------------------------------------------
